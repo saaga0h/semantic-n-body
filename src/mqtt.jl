@@ -1,0 +1,63 @@
+# ── MQTT client wrapper ──────────────────────────────────────────────────────
+
+function parse_broker_url(url::String)
+    # Strip tcp:// prefix
+    stripped = replace(url, r"^tcp://" => "")
+    parts = split(stripped, ":")
+    host = String(parts[1])
+    port = length(parts) > 1 ? parse(Int, parts[2]) : 1883
+    return (host, port)
+end
+
+function subscribe_and_process!(config::Config, backend)
+    host, port = parse_broker_url(config.broker_url)
+
+    params_topic = "compute/jobs/$(config.job_id)/params"
+    result_topic = "compute/jobs/$(config.job_id)/result"
+    status_topic = "compute/jobs/$(config.job_id)/status"
+
+    @info "Connecting to MQTT broker" host=host port=port
+    @info "Subscribing to" topic=params_topic
+
+    client = Mosquitto.Client(config.worker_id)
+
+    if config.mqtt_username !== nothing && config.mqtt_password !== nothing
+        Mosquitto.username_pw_set(client, config.mqtt_username, config.mqtt_password)
+    end
+
+    Mosquitto.connect(client, host, port; keepalive=30)
+    Mosquitto.subscribe(client, params_topic; qos=1)
+
+    @info "Waiting for job on $(params_topic)..."
+
+    # Block until message received
+    message = Mosquitto.loop_read(client, params_topic)
+
+    # Publish processing status
+    publish_status!(client, status_topic, config, "processing")
+
+    # Process the job
+    result = process_job(message.payload, config, backend)
+
+    # Publish result (QoS 1)
+    result_payload = String(serialize_result(result))
+    Mosquitto.publish(client, result_topic, result_payload; qos=1)
+
+    # Publish final status (QoS 0)
+    status = result.success ? "completed" : "error"
+    publish_status!(client, status_topic, config, status)
+
+    @info "Job processing complete" success=result.success
+    Mosquitto.disconnect(client)
+end
+
+function publish_status!(client, topic::String, config::Config, status::String)
+    timestamp = Dates.format(Dates.now(Dates.UTC), dateformat"yyyy-mm-ddTHH:MM:SS.sssZ")
+    payload = JSON3.write(Dict(
+        "job_id" => config.job_id,
+        "worker_id" => config.worker_id,
+        "status" => status,
+        "timestamp" => timestamp,
+    ))
+    Mosquitto.publish(client, topic, payload; qos=0)
+end

@@ -1,0 +1,91 @@
+Bootstrap: docker
+From: julia:1.11
+
+%help
+    Semantic N-Body Worker - Julia Implementation
+
+    GPU-accelerated N-body diffusion for semantic anchor clustering.
+    Uses KernelAbstractions.jl for vendor-neutral GPU compute (AMD/NVIDIA/CPU).
+
+    Required environment variables:
+        MQTT_BROKER      - MQTT broker URL (e.g. tcp://broker:1883)
+        MQTT_USERNAME    - MQTT username
+        MQTT_PASSWORD    - MQTT password
+        JOB_ID           - Nomad job ID
+
+    Optional environment variables:
+        WORKER_ID        - Worker identifier (default: singularity-{hostname})
+        USE_GPU          - Enable GPU compute (default: false)
+        WORK_DIR         - Temp directory (default: /tmp)
+        SYSIMAGE_PATH    - External sysimage path (default: /app/sysimage.so)
+
+%files
+    Project.toml /app/Project.toml
+    Manifest.toml /app/Manifest.toml
+    src /app/src
+    test /app/test
+    precompile_app.jl /app/precompile_app.jl
+
+%environment
+    export JULIA_PROJECT=/app
+    export JULIA_DEPOT_PATH=/opt/julia-depot
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    export JULIA_DEPOT_PATH=/opt/julia-depot
+    mkdir -p $JULIA_DEPOT_PATH
+
+    # Install system dependencies for Mosquitto.jl
+    apt-get update && apt-get install -y --no-install-recommends \
+        libmosquitto-dev \
+        && rm -rf /var/lib/apt/lists/*
+
+    # Install Julia dependencies
+    cd /app
+    julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+
+    # Run tests as build validation
+    echo "=== Running tests ==="
+    julia --project=. test/runtests.jl
+
+    # Build sysimage for fast startup
+    echo "=== Building sysimage ==="
+    julia --project=. precompile_app.jl
+
+    # Verify
+    echo "=== Verification ==="
+    julia --project=. --sysimage=/app/sysimage.so -e 'using SemanticNBody; println("Sysimage OK")'
+
+%runscript
+    #!/bin/bash
+
+    # Validate required environment
+    for var in MQTT_BROKER MQTT_USERNAME MQTT_PASSWORD JOB_ID; do
+        if [ -z "${!var}" ]; then
+            echo "ERROR: $var environment variable is required"
+            exit 1
+        fi
+    done
+
+    export WORKER_ID=${WORKER_ID:-"singularity-$(hostname)"}
+    export USE_GPU=${USE_GPU:-false}
+    export WORK_DIR=${WORK_DIR:-/tmp}
+
+    # Use external sysimage (NFS) if set, fall back to container-internal
+    SYSIMAGE="${SYSIMAGE_PATH:-/app/sysimage.so}"
+    SYSIMAGE_FLAG=""
+    if [ -f "$SYSIMAGE" ]; then
+        SYSIMAGE_FLAG="--sysimage=$SYSIMAGE"
+    else
+        echo "WARNING: No sysimage at $SYSIMAGE — JIT compilation (slow startup)"
+    fi
+
+    echo "Starting Semantic N-Body Worker (Julia)..."
+    echo "  MQTT_BROKER: $MQTT_BROKER"
+    echo "  JOB_ID: $JOB_ID"
+    echo "  WORKER_ID: $WORKER_ID"
+    echo "  USE_GPU: $USE_GPU"
+    echo "  SYSIMAGE: $SYSIMAGE"
+
+    exec julia --project=/app $SYSIMAGE_FLAG \
+        -e 'using SemanticNBody; exit(SemanticNBody.julia_main())'

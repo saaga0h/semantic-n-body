@@ -1,0 +1,37 @@
+# Build artifacts
+*.sif
+*.simg
+
+# Generated test output
+result_*.json
+!test_data/result_cpu_pure.json
+
+# Julia
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+deps/build.log
+
+# Sysimage
+sysimage.so
+
+# OS
+.DS_Store
+._*
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# MQTT
+mosquitto.db
+
+#
+.DS_Store
+
+# test_data
+test_data/
