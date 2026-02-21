@@ -32,6 +32,3 @@ mosquitto.db
 
 #
 .DS_Store
-
-# test_data
-test_data/
