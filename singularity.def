@@ -53,13 +53,9 @@ From: julia:1.12.5
     echo "=== Running tests ==="
     julia --project=. test/runtests.jl
 
-    # Build sysimage for fast startup
-    echo "=== Building sysimage ==="
-    julia --project=. precompile_app.jl
-
     # Verify
     echo "=== Verification ==="
-    julia --project=. --sysimage=/app/sysimage.so -e 'using SemanticNBody; println("Sysimage OK")'
+    julia --project=. -e 'using SemanticNBody; println("Package load OK")'
 
 %runscript
     #!/bin/bash
