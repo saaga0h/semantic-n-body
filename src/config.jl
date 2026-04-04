@@ -6,7 +6,7 @@ function load_config()::Config
     broker = get(ENV, "MQTT_BROKER", "tcp://localhost:1883")
     worker_id = get(ENV, "WORKER_ID", "worker-$(UUIDs.uuid4())")
 
-    username = get(ENV, "MQTT_USERNAME", nothing)
+    username = get(ENV, "MQTT_USER", nothing)
     password = get(ENV, "MQTT_PASSWORD", nothing)
 
     use_gpu = lowercase(get(ENV, "USE_GPU", "false")) in ("true", "1")

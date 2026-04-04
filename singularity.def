@@ -63,7 +63,7 @@ From: julia:1.12.5
     #!/bin/bash
 
     # Validate required environment
-    for var in MQTT_BROKER MQTT_USERNAME MQTT_PASSWORD JOB_ID; do
+    for var in MQTT_BROKER MQTT_USER MQTT_PASSWORD JOB_ID; do
         if [ -z "${!var}" ]; then
             echo "ERROR: $var environment variable is required"
             exit 1

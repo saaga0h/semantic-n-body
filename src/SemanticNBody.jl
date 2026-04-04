@@ -4,6 +4,7 @@ using Dates
 using JSON3
 using KernelAbstractions
 using Logging
+using Mosquitto
 using StructTypes
 using UUIDs
 
