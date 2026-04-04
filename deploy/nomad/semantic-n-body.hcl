@@ -68,7 +68,6 @@ job "semantic-n-body" {
         USE_GPU           = "true"
         JULIA_NUM_THREADS = "1"
         ROCM_PATH         = "/opt/rocm"
-        HSA_OVERRIDE_GFX_VERSION = "11.0.0"
       }
 
       # Secrets from Vault — shared forge policy
