@@ -43,6 +43,8 @@ From: julia:1.12.5
         g++ \
         libc-dev \
         libmosquitto-dev \
+        libxml2 \
+        libelf1 \
         && rm -rf /var/lib/apt/lists/*
 
     # Install Julia dependencies
