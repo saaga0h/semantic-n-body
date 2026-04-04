@@ -55,14 +55,20 @@ job "semantic-n-body" {
       # .sif lives on /nfs/images — mounted on the GPU node, no HTTP download
       config {
         command = "/usr/local/bin/singularity"
-        args    = ["run", "/nfs/images/semantic-n-body/worker.sif"]
+        args    = [
+          "run",
+          "--bind", "/opt/rocm:/opt/rocm",
+          "/nfs/images/semantic-n-body/worker.sif",
+        ]
       }
 
       env {
         JOB_ID            = "${NOMAD_META_job_id}"
         WORKER_ID         = "nomad-${NOMAD_ALLOC_ID}"
-        USE_GPU           = "false"
+        USE_GPU           = "true"
         JULIA_NUM_THREADS = "1"
+        ROCM_PATH         = "/opt/rocm"
+        HSA_OVERRIDE_GFX_VERSION = "11.0.0"
       }
 
       # Secrets from Vault — shared forge policy

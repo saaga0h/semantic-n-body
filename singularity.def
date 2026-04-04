@@ -29,6 +29,8 @@ From: julia:1.12.5
 %environment
     export JULIA_PROJECT=/app
     export JULIA_DEPOT_PATH=/opt/julia-depot
+    export ROCM_PATH=/opt/rocm
+    export LD_LIBRARY_PATH=/opt/rocm/lib:/opt/rocm/lib64:$LD_LIBRARY_PATH
 
 %post
     export DEBIAN_FRONTEND=noninteractive

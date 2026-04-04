@@ -1,5 +1,6 @@
 module SemanticNBody
 
+using AMDGPU
 using Dates
 using JSON3
 using KernelAbstractions
