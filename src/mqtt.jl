@@ -15,6 +15,7 @@ function subscribe_and_process!(config::Config, backend)
     params_topic = "compute/jobs/$(config.job_id)/params"
     result_topic = "compute/jobs/$(config.job_id)/result"
     status_topic = "compute/jobs/$(config.job_id)/status"
+    log_topic    = "compute/jobs/$(config.job_id)/logs"
 
     @info "Connecting to MQTT broker" host=host port=port
     @info "Subscribing to" topic=params_topic
@@ -36,8 +37,11 @@ function subscribe_and_process!(config::Config, backend)
     # Publish processing status
     publish_status!(client, status_topic, config, "processing")
 
+    # Closure passed to process_job so it can emit structured log events
+    log_fn = (level, msg) -> publish_log!(client, log_topic, config.job_id, level, msg)
+
     # Process the job
-    result = process_job(message.payload, config, backend)
+    result = process_job(message.payload, config, backend, log_fn)
 
     # Publish result (QoS 1)
     result_payload = String(serialize_result(result))
@@ -57,6 +61,17 @@ function publish_status!(client, topic::String, config::Config, status::String)
         "job_id" => config.job_id,
         "worker_id" => config.worker_id,
         "status" => status,
+        "timestamp" => timestamp,
+    ))
+    Mosquitto.publish(client, topic, payload; qos=0)
+end
+
+function publish_log!(client, topic::String, job_id::String, level::String, message::String)
+    timestamp = Dates.format(Dates.now(Dates.UTC), dateformat"yyyy-mm-ddTHH:MM:SS.sssZ")
+    payload = JSON3.write(Dict(
+        "job_id"    => job_id,
+        "level"     => level,
+        "message"   => message,
         "timestamp" => timestamp,
     ))
     Mosquitto.publish(client, topic, payload; qos=0)

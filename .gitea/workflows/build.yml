@@ -1,0 +1,49 @@
+# On every push to main: build Singularity image, publish to NFS, register Nomad job.
+#
+# Prerequisites:
+#   - Self-hosted runner named "packer" with singularity on PATH and sudo access
+#   - /nfs/images and /nfs/cache mounted on the packer host
+#   - /nfs/images also mounted on the GPU node (Nomad reads .sif directly from there)
+#   - Gitea repo variables: NOMAD_ADDR
+
+name: build
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: packer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Build Singularity image
+        run: |
+          # Build scratch on /nfs/cache — keeps local disk free on Packer host
+          BUILD_TMPDIR="/nfs/cache/singularity-build-$$"
+          mkdir -p "$BUILD_TMPDIR"
+          sudo -E SINGULARITY_TMPDIR="$BUILD_TMPDIR" \
+            singularity build worker.sif singularity.def
+          rm -rf "$BUILD_TMPDIR"
+
+      - name: Publish artifact
+        run: |
+          DEST="/nfs/images/semantic-n-body"
+          mkdir -p "$DEST"
+          cp worker.sif "$DEST/worker.sif"
+          cat > "$DEST/manifest.json" <<EOF
+          {
+            "git_commit": "${{ github.sha }}",
+            "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+      - name: Register Nomad job
+        env:
+          NOMAD_ADDR: ${{ vars.NOMAD_ADDR }}
+        run: |
+          nomad job run deploy/nomad/semantic-n-body.hcl

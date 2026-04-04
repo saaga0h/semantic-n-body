@@ -1,31 +1,33 @@
 #!/bin/bash
 # Semantic N-Body Worker — Build Script
 #
-# Builds the Singularity image and optionally a standalone sysimage.
-# Designed to run on a Packer build VM or any machine with Singularity installed.
-#
-# Required environment variables:
-#   VERSION       - Version tag (e.g., v0.1.0)
-#   NFS_BASE      - NFS mount point (e.g., /nfs/gpu-compute)
+# Builds the Singularity image and publishes it to NFS.
+# Designed to run on the Packer build host or any machine with Singularity installed.
 #
 # Optional environment variables:
-#   BUILD_SYSIMAGE - Build sysimage separately for NFS (default: true)
-#   GIT_COMMIT     - Git commit hash (auto-detected if in a git repo)
+#   GIT_COMMIT - Git commit hash (auto-detected if in a git repo)
+#
+# NFS layout (fixed):
+#   /nfs/images/semantic-n-body/worker.sif  — published image (mirrored storage)
+#   /nfs/cache/                             — build-time scratch (stripe-friendly)
 
 set -euo pipefail
 
 WORKER_NAME="semantic-n-body"
+IMAGE_DIR="/nfs/images/$WORKER_NAME"
+CACHE_DIR="/nfs/cache"
 
 echo "================================================"
 echo "Semantic N-Body Worker Build"
 echo "================================================"
-echo "Version: $VERSION"
-echo "NFS base: $NFS_BASE"
-echo ""
 
-# Validate NFS is mounted
-if [ ! -d "$NFS_BASE" ]; then
-    echo "ERROR: NFS not mounted at $NFS_BASE"
+# Validate NFS mounts
+if [ ! -d "$IMAGE_DIR" ] && ! mkdir -p "$IMAGE_DIR" 2>/dev/null; then
+    echo "ERROR: /nfs/images not mounted or not writable"
+    exit 1
+fi
+if [ ! -d "$CACHE_DIR" ]; then
+    echo "ERROR: /nfs/cache not mounted"
     exit 1
 fi
 
@@ -45,26 +47,22 @@ GIT_COMMIT="${GIT_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo 'unknown')}"
 echo "Git commit: $GIT_COMMIT"
 echo ""
 
-# Setup artifact directory
-ARTIFACT_DIR="$NFS_BASE/workers/$WORKER_NAME/$VERSION"
-mkdir -p "$ARTIFACT_DIR"
-
 # Build Singularity image
 echo "=== Building Singularity image ==="
 
-# Use disk-based temp to avoid tmpfs space issues
-export SINGULARITY_TMPDIR="/var/tmp/singularity-$$"
-mkdir -p "$SINGULARITY_TMPDIR"
+# Build scratch goes to /nfs/cache — keeps local disk free on Packer host
+BUILD_TMPDIR="$CACHE_DIR/singularity-build-$$"
+mkdir -p "$BUILD_TMPDIR"
 
-SIF_PATH="$ARTIFACT_DIR/worker.sif"
+SIF_PATH="$IMAGE_DIR/worker.sif"
 
 if command -v sudo >/dev/null 2>&1; then
-    sudo -E SINGULARITY_TMPDIR="$SINGULARITY_TMPDIR" singularity build "$SIF_PATH" singularity.def
+    sudo -E SINGULARITY_TMPDIR="$BUILD_TMPDIR" singularity build "$SIF_PATH" singularity.def
 else
-    singularity build "$SIF_PATH" singularity.def
+    SINGULARITY_TMPDIR="$BUILD_TMPDIR" singularity build "$SIF_PATH" singularity.def
 fi
 
-rm -rf "$SINGULARITY_TMPDIR"
+rm -rf "$BUILD_TMPDIR"
 
 if [ ! -f "$SIF_PATH" ]; then
     echo "ERROR: Singularity build failed"
@@ -72,70 +70,19 @@ if [ ! -f "$SIF_PATH" ]; then
 fi
 
 SIZE=$(du -h "$SIF_PATH" | cut -f1)
-echo "Singularity image: $SIZE"
+echo "Image: $SIF_PATH ($SIZE)"
 echo ""
 
-# Optionally build sysimage separately (for NFS sharing across nodes)
-if [ "${BUILD_SYSIMAGE:-true}" = "true" ]; then
-    echo "=== Building standalone sysimage for NFS ==="
-
-    SYSIMAGE_PATH="$ARTIFACT_DIR/sysimage.so"
-
-    # Run precompile inside the container, output to artifact dir
-    if command -v sudo >/dev/null 2>&1; then
-        sudo singularity exec --bind "$ARTIFACT_DIR:/output" "$SIF_PATH" \
-            julia --project=/app -e '
-                using Pkg; Pkg.add("PackageCompiler")
-                using PackageCompiler
-                create_sysimage(:SemanticNBody;
-                    sysimage_path="/output/sysimage.so",
-                    precompile_execution_file="/app/test/runtests.jl",
-                    cpu_target="generic")
-                println("Sysimage built at /output/sysimage.so")
-            '
-    else
-        singularity exec --bind "$ARTIFACT_DIR:/output" "$SIF_PATH" \
-            julia --project=/app -e '
-                using Pkg; Pkg.add("PackageCompiler")
-                using PackageCompiler
-                create_sysimage(:SemanticNBody;
-                    sysimage_path="/output/sysimage.so",
-                    precompile_execution_file="/app/test/runtests.jl",
-                    cpu_target="generic")
-                println("Sysimage built at /output/sysimage.so")
-            '
-    fi
-
-    if [ -f "$SYSIMAGE_PATH" ]; then
-        SYSIMAGE_SIZE=$(du -h "$SYSIMAGE_PATH" | cut -f1)
-        echo "Sysimage: $SYSIMAGE_SIZE"
-    else
-        echo "WARNING: Sysimage build failed (container still works with built-in sysimage)"
-    fi
-    echo ""
-fi
-
-# Create manifest
-cat > "$ARTIFACT_DIR/manifest.json" <<EOF
+# Write manifest alongside the image
+cat > "$IMAGE_DIR/manifest.json" <<EOF
 {
   "worker": "$WORKER_NAME",
-  "version": "$VERSION",
   "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "git_commit": "$GIT_COMMIT",
-  "artifacts": {
-    "singularity": $([ -f "$ARTIFACT_DIR/worker.sif" ] && echo true || echo false),
-    "sysimage": $([ -f "$ARTIFACT_DIR/sysimage.so" ] && echo true || echo false)
-  },
-  "sizes": {
-    "singularity_mb": $([ -f "$ARTIFACT_DIR/worker.sif" ] && du -m "$ARTIFACT_DIR/worker.sif" | cut -f1 || echo 0),
-    "sysimage_mb": $([ -f "$ARTIFACT_DIR/sysimage.so" ] && du -m "$ARTIFACT_DIR/sysimage.so" | cut -f1 || echo 0)
-  }
+  "size_mb": $(du -m "$SIF_PATH" | cut -f1)
 }
 EOF
 
-# Update latest symlink
-ln -sfn "$VERSION" "$NFS_BASE/workers/$WORKER_NAME/latest"
-
 echo "=== Build complete ==="
-ls -lh "$ARTIFACT_DIR"
-cat "$ARTIFACT_DIR/manifest.json"
+ls -lh "$IMAGE_DIR"
+cat "$IMAGE_DIR/manifest.json"

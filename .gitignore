@@ -32,3 +32,6 @@ mosquitto.db
 
 #
 .DS_Store
+
+#
+.mcp.json
