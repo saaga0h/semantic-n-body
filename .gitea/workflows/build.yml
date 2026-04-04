@@ -26,7 +26,7 @@ jobs:
           # Build scratch on /nfs/cache — keeps local disk free on Packer host
           BUILD_TMPDIR="/nfs/cache/singularity-build-$$"
           mkdir -p "$BUILD_TMPDIR"
-          SINGULARITY_TMPDIR="$BUILD_TMPDIR" singularity build worker.sif singularity.def
+          SINGULARITY_TMPDIR="$BUILD_TMPDIR" singularity build --fakeroot worker.sif singularity.def
           rm -rf "$BUILD_TMPDIR"
 
       - name: Publish artifact
