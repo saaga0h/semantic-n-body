@@ -45,6 +45,9 @@ From: julia:1.12.5
         libmosquitto-dev \
         libxml2 \
         libelf1 \
+        libdrm2 \
+        libdrm-amdgpu1 \
+        libnuma1 \
         && rm -rf /var/lib/apt/lists/*
 
     # Install Julia dependencies
