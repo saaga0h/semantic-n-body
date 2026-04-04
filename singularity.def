@@ -1,5 +1,5 @@
 Bootstrap: docker
-From: julia:1.11
+From: julia:1.12.5
 
 %help
     Semantic N-Body Worker - Julia Implementation
