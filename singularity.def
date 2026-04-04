@@ -38,6 +38,7 @@ From: julia:1.12.5
     # Install system dependencies
     apt-get update && apt-get install -y --no-install-recommends \
         gcc \
+        libc-dev \
         libmosquitto-dev \
         && rm -rf /var/lib/apt/lists/*
 
