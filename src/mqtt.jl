@@ -20,19 +20,28 @@ function subscribe_and_process!(config::Config, backend)
     @info "Connecting to MQTT broker" host=host port=port
     @info "Subscribing to" topic=params_topic
 
-    client = Mosquitto.Client(config.worker_id)
+    client = Mosquitto.Client(; id=config.worker_id)
 
-    if config.mqtt_username !== nothing && config.mqtt_password !== nothing
-        Mosquitto.username_pw_set(client, config.mqtt_username, config.mqtt_password)
-    end
-
-    Mosquitto.connect(client, host, port; keepalive=30)
+    username = something(config.mqtt_username, "")
+    password = something(config.mqtt_password, "")
+    Mosquitto.connect(client, host, port; username=username, password=password, keepalive=30)
     Mosquitto.subscribe(client, params_topic; qos=1)
 
     @info "Waiting for job on $(params_topic)..."
 
-    # Block until message received
-    message = Mosquitto.loop_read(client, params_topic)
+    # Block until message received on params_topic
+    msg_channel = Mosquitto.get_messages_channel(client)
+    message = nothing
+    while message === nothing
+        Mosquitto.loop(client; timeout=500, ntimes=10)
+        while !isempty(msg_channel)
+            msg = take!(msg_channel)
+            if msg.topic == params_topic
+                message = msg
+                break
+            end
+        end
+    end
 
     # Publish processing status
     publish_status!(client, status_topic, config, "processing")
