@@ -3,10 +3,11 @@ Pkg.add("PackageCompiler")
 
 using PackageCompiler
 
-# AMDGPU is excluded — it requires ROCm libs at precompile time which are not
-# present in the build container. It loads fine at runtime via the bind mount.
+# AMDGPU and KernelAbstractions are excluded — KernelAbstractions transitively
+# pulls in AMDGPU GPU bitcode (amdgcn intrinsics) which crashes the LLVM backend
+# in the build container (no ROCm toolchain). Both load fine at runtime.
 create_sysimage(
-    [:SemanticNBody, :JSON3, :KernelAbstractions, :Mosquitto, :StructTypes];
+    [:SemanticNBody, :JSON3, :Mosquitto, :StructTypes];
     sysimage_path="sysimage.so",
     precompile_execution_file="test/runtests.jl",
     cpu_target="generic",
