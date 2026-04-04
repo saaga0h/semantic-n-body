@@ -23,8 +23,8 @@ jobs:
 
       - name: Build Singularity image
         run: |
-          # Build scratch on /nfs/cache — keeps local disk free on Packer host
-          BUILD_TMPDIR="/nfs/cache/singularity-build-$$"
+          # Build scratch must be on local disk — NFS xattrs break fakeroot unpacking
+          BUILD_TMPDIR="/var/tmp/singularity-build-$$"
           mkdir -p "$BUILD_TMPDIR"
           SINGULARITY_TMPDIR="$BUILD_TMPDIR" singularity build --fakeroot worker.sif singularity.def
           rm -rf "$BUILD_TMPDIR"
@@ -33,7 +33,7 @@ jobs:
         run: |
           DEST="/nfs/images/semantic-n-body"
           mkdir -p "$DEST"
-          cp worker.sif "$DEST/worker.sif"
+          mv worker.sif "$DEST/worker.sif"
           cat > "$DEST/manifest.json" <<EOF
           {
             "git_commit": "${{ github.sha }}",
