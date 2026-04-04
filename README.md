@@ -13,7 +13,7 @@ Written in Julia with KernelAbstractions.jl for vendor-neutral GPU compute (AMD/
 
 ## Prerequisites
 
-- Julia 1.10+
+- Julia 1.12.5+
 - `libmosquitto-dev` (for MQTT — only needed if running the worker, not for tests)
 
 ## Quick start
@@ -45,7 +45,9 @@ src/
 
 test/                 Unit tests (physics, chains, kernels, serialization)
 test_data/            Reference test fixtures
-deploy/               Build and deployment configs (Packer, Nomad)
+deploy/
+  nomad/semantic-n-body.hcl   Nomad parameterized batch job definition
+.gitea/workflows/build.yml    CI/CD: builds Singularity image and registers Nomad job on push to main
 ```
 
 ## MQTT protocol
@@ -56,6 +58,7 @@ The worker is an MQTT client that processes exactly one job and exits (Nomad dis
 - Subscribe: `compute/jobs/{JOB_ID}/params` (QoS 1)
 - Publish result: `compute/jobs/{JOB_ID}/result` (QoS 1)
 - Publish status: `compute/jobs/{JOB_ID}/status` (QoS 0)
+- Publish logs: `compute/jobs/{JOB_ID}/logs` (QoS 0)
 
 **Job input** (JSON on params topic):
 ```json
@@ -97,7 +100,7 @@ The worker is an MQTT client that processes exactly one job and exits (Nomad dis
 |----------|----------|---------|-------------|
 | `JOB_ID` | yes | — | Job identifier |
 | `MQTT_BROKER` | no | `tcp://localhost:1883` | Broker URL |
-| `MQTT_USERNAME` | no | — | MQTT auth username |
+| `MQTT_USER` | no | — | MQTT auth username |
 | `MQTT_PASSWORD` | no | — | MQTT auth password |
 | `WORKER_ID` | no | `worker-{uuid}` | Worker identifier |
 | `USE_GPU` | no | `false` | Enable GPU backend |
@@ -105,41 +108,31 @@ The worker is an MQTT client that processes exactly one job and exits (Nomad dis
 
 ## Building
 
-### Docker (development, CPU-only)
-
-```bash
-docker build -t semantic-n-body .
-docker run -e JOB_ID=test -e MQTT_BROKER=tcp://host:1883 semantic-n-body
-```
-
 ### Singularity (production)
 
 ```bash
-sudo singularity build worker.sif singularity.def
+singularity build --fakeroot worker.sif singularity.def
 ```
 
-### Packer (automated build to NFS)
-
-```bash
-packer build \
-  -var="version=v0.1.0" \
-  deploy/build.pkr.hcl
-```
-
-This clones the repo, builds `worker.sif`, optionally builds a standalone sysimage, and stores everything on NFS at `/nfs/gpu-compute/workers/semantic-n-body/{version}/`.
+CI/CD handles this automatically via the Gitea workflow on push to main.
 
 ## Deploying
 
 ### Nomad
 
+The job is a parameterized batch job dispatched by Forge. Register the job definition:
+
 ```bash
-nomad job run \
-  -var="version=v0.1.0" \
-  -var="mqtt_broker=tcp://mqtt-broker:1883" \
-  deploy/nomad.hcl
+nomad job run deploy/nomad/semantic-n-body.hcl
 ```
 
-The Nomad job binds the NFS sysimage into the container for fast startup. Set `gpu_required=true` for GPU nodes.
+Dispatch manually for testing:
+
+```bash
+nomad job dispatch -meta job_id=<uuid> semantic-n-body
+```
+
+Secrets (MQTT_BROKER, MQTT_USER, MQTT_PASSWORD) are injected from Vault at `secret/data/nomad/forge`.
 
 ## Performance
 
