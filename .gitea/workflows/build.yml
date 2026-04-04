@@ -25,17 +25,16 @@ jobs:
         run: |
           # Build scratch on /nfs/cache — keeps local disk free on Packer host
           BUILD_TMPDIR="/nfs/cache/singularity-build-$$"
-          sudo mkdir -p "$BUILD_TMPDIR"
-          sudo -E SINGULARITY_TMPDIR="$BUILD_TMPDIR" \
-            singularity build worker.sif singularity.def
-          sudo rm -rf "$BUILD_TMPDIR"
+          mkdir -p "$BUILD_TMPDIR"
+          SINGULARITY_TMPDIR="$BUILD_TMPDIR" singularity build worker.sif singularity.def
+          rm -rf "$BUILD_TMPDIR"
 
       - name: Publish artifact
         run: |
           DEST="/nfs/images/semantic-n-body"
-          sudo mkdir -p "$DEST"
-          sudo cp worker.sif "$DEST/worker.sif"
-          sudo tee "$DEST/manifest.json" > /dev/null <<EOF
+          mkdir -p "$DEST"
+          cp worker.sif "$DEST/worker.sif"
+          cat > "$DEST/manifest.json" <<EOF
           {
             "git_commit": "${{ github.sha }}",
             "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
