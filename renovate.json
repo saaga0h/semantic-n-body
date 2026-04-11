@@ -4,6 +4,7 @@
   "dependencyDashboard": true,
   "prConcurrentLimit": 5,
   "osvVulnerabilityAlerts": true,
+  "ignorePaths": ["**test_data/**"],
   "packageRules": [
     {
       "matchManagers": ["julia"],
