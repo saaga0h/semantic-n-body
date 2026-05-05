@@ -90,10 +90,6 @@ EOT
       resources {
         cpu    = 4000
         memory = 4096
-
-        device "amd/gpu" {
-          count = 1
-        }
       }
 
       logs {
