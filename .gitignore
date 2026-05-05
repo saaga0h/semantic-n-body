@@ -35,3 +35,5 @@ mosquitto.db
 
 #
 .mcp.json
+
+.claude/

@@ -11,6 +11,18 @@ Written in Julia with KernelAbstractions.jl for vendor-neutral GPU compute (AMD/
 3. After 250 iterations of force/velocity/position updates with momentum and damping, nearby anchors form clusters
 4. BFS connected components extraction with adaptive distance thresholding produces activity chains
 
+```mermaid
+graph LR
+    F[Forge] -->|dispatch job_id| N[Nomad]
+    N -->|run worker.sif| W[Singularity Worker]
+    W <-->|pub/sub<br/>compute/jobs/JOB_ID/*| B[MQTT Broker]
+    F -.->|publish params<br/>read result| B
+```
+
+For *why* the design works the way it does (physics rationale, dimension weighting, threshold heuristic), see [CONCEPTS.md](CONCEPTS.md).
+For the technical structure (components, data flow, invariants), see [ARCHITECTURE.md](ARCHITECTURE.md).
+For local development setup and troubleshooting, see [docs/development.md](docs/development.md).
+
 ## Prerequisites
 
 - Julia 1.12.5+
@@ -142,6 +154,23 @@ On a 12-thread CPU (Apple M-series):
 - Daily workload (~150 anchors): trivial, runs on a Raspberry Pi 4
 
 With PackageCompiler sysimage, cold startup drops from ~30s to ~1s.
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| [CONCEPTS.md](CONCEPTS.md) | Why the algorithm works the way it does — physics rationale, dimension weighting, chain extraction heuristic |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System structure, components, data flows, invariants |
+| [docs/development.md](docs/development.md) | Local setup, tests, GPU dev, profiling, troubleshooting |
+| [docs/datamodel.md](docs/datamodel.md) | Type definitions and JSON wire format |
+| [docs/api-reference.md](docs/api-reference.md) | Reference for exported functions |
+| [docs/messaging.md](docs/messaging.md) | MQTT topic schema, QoS, message lifecycle |
+| [docs/subsystems/physics/](docs/subsystems/physics/) | CPU diffusion loop |
+| [docs/subsystems/gpu-backend/](docs/subsystems/gpu-backend/) | KernelAbstractions kernels and AMDGPU |
+| [docs/subsystems/chains/](docs/subsystems/chains/) | Adaptive threshold and BFS extraction |
+| [docs/subsystems/worker/](docs/subsystems/worker/) | MQTT client and job lifecycle |
+| [docs/subsystems/deployment/](docs/subsystems/deployment/) | Singularity, Nomad, Vault, Gitea CI/CD |
+| [docs/subsystems/sysimage/](docs/subsystems/sysimage/) | PackageCompiler sysimage build (and the AMDGPU LLVM workaround) |
 
 ## License
 
