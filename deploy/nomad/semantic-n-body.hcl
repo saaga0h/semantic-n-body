@@ -54,7 +54,7 @@ job "semantic-n-body" {
 
       # .sif lives on /nfs/images — mounted on the GPU node, no HTTP download
       config {
-        command = "/usr/local/bin/singularity"
+        command = "/usr/bin/singularity"
         args    = [
           "run",
           "--bind", "/opt/rocm:/opt/rocm",
