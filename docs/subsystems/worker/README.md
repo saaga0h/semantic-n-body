@@ -30,7 +30,7 @@ sequenceDiagram
     Note over C: Reads JOB_ID, MQTT_BROKER,<br/>MQTT_USER, MQTT_PASSWORD,<br/>WORKER_ID, USE_GPU.<br/>Raises if JOB_ID missing.
     C-->>M: Config struct
     M->>M: select_backend(config.use_gpu)
-    M->>B: Mosquitto.connect(host, port; username, password, keepalive=30)
+    M->>B: Mosquitto.connect (host, port, username, password, keepalive 30)
     M->>B: subscribe("compute/jobs/{JOB_ID}/params", QoS 1)
     Note over M,B: Polls Mosquitto.loop() until<br/>retained message arrives on params topic
     B-->>M: retained job message (payload bytes)

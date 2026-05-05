@@ -21,20 +21,20 @@
 ```mermaid
 graph TD
     Forge["Forge dispatcher"]
-    Nomad["Nomad cluster\n(parameterized batch)"]
-    Vault["Vault\nsecret/data/nomad/forge"]
-    NFS["NFS artifact server\n/nfs/images/semantic-n-body/"]
-    Singularity["Singularity worker\n(worker.sif)"]
+    Nomad["Nomad cluster<br/>(parameterized batch)"]
+    Vault["Vault<br/>secret/data/nomad/forge"]
+    NFS["NFS artifact server<br/>/nfs/images/semantic-n-body/"]
+    Singularity["Singularity worker<br/>(worker.sif)"]
     Broker["MQTT broker"]
 
-    Forge -->|"nomad job dispatch\nmeta: job_id=<uuid>"| Nomad
-    Vault -->|"MQTT_BROKER, MQTT_USER,\nMQTT_PASSWORD"| Nomad
-    Nomad -->|"singularity run\n--bind /opt/rocm"| Singularity
-    NFS -->|"worker.sif + sysimage.so\n(direct NFS read)"| Singularity
+    Forge -->|"nomad job dispatch<br/>meta job_id"| Nomad
+    Vault -->|"MQTT_BROKER<br/>MQTT_USER<br/>MQTT_PASSWORD"| Nomad
+    Nomad -->|"singularity run<br/>--bind /opt/rocm"| Singularity
+    NFS -->|"worker.sif + sysimage.so<br/>(direct NFS read)"| Singularity
 
-    Singularity -->|"subscribe\ncompute/jobs/{JOB_ID}/params"| Broker
+    Singularity -->|"subscribe<br/>compute/jobs/JOB_ID/params"| Broker
     Broker -->|"retained params message"| Singularity
-    Singularity -->|"publish\ncompute/jobs/{JOB_ID}/result\ncompute/jobs/{JOB_ID}/status\ncompute/jobs/{JOB_ID}/logs"| Broker
+    Singularity -->|"publish<br/>compute/jobs/JOB_ID/result<br/>compute/jobs/JOB_ID/status<br/>compute/jobs/JOB_ID/logs"| Broker
 ```
 
 The worker is a one-shot process: it subscribes to a single retained MQTT message,
@@ -72,24 +72,24 @@ sequenceDiagram
     participant Worker as Singularity worker
     participant Broker as MQTT broker
 
-    Forge->>Nomad: job dispatch (meta: job_id=<uuid>)
+    Forge->>Nomad: job dispatch with meta job_id
     Nomad->>Vault: fetch secret/data/nomad/forge
     Vault-->>Nomad: MQTT_BROKER, MQTT_USER, MQTT_PASSWORD
-    Nomad->>Worker: singularity run worker.sif\n(JOB_ID, WORKER_ID, USE_GPU injected as env)
+    Nomad->>Worker: singularity run worker.sif<br/>JOB_ID, WORKER_ID, USE_GPU injected as env
 
-    Worker->>Broker: connect + subscribe\ncompute/jobs/{JOB_ID}/params (QoS 1)
-    Broker-->>Worker: retained JobParams message\n{job_id, anchors:[{id, timestamp, location, embedding}]}
+    Worker->>Broker: connect + subscribe<br/>compute/jobs/JOB_ID/params (QoS 1)
+    Broker-->>Worker: retained JobParams message<br/>job_id, anchors with id, timestamp, location, embedding
 
-    Worker->>Broker: publish status=processing\ncompute/jobs/{JOB_ID}/status (QoS 0)
+    Worker->>Broker: publish status=processing<br/>compute/jobs/JOB_ID/status (QoS 0)
 
     Note over Worker: Build position matrix (N_DIMS × n_anchors)<br/>diffuse! or diffuse_gpu! — 250 iterations<br/>normalize to unit hypersphere each iteration
 
-    Worker->>Broker: publish logs (QoS 0)\ncompute/jobs/{JOB_ID}/logs
+    Worker->>Broker: publish logs (QoS 0)<br/>compute/jobs/JOB_ID/logs
 
     Note over Worker: compute_pairwise_distances<br/>compute_threshold (adaptive percentile)<br/>extract_chains (BFS)<br/>build_chain_assignments
 
-    Worker->>Broker: publish JobResult JSON\ncompute/jobs/{JOB_ID}/result (QoS 1)
-    Worker->>Broker: publish status=completed (or error)\ncompute/jobs/{JOB_ID}/status (QoS 0)
+    Worker->>Broker: publish JobResult JSON<br/>compute/jobs/JOB_ID/result (QoS 1)
+    Worker->>Broker: publish status=completed or error<br/>compute/jobs/JOB_ID/status (QoS 0)
 
     Worker->>Broker: disconnect
     Note over Worker: process exits (return 0)

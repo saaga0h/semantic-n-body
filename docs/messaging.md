@@ -53,7 +53,7 @@ sequenceDiagram
     Note over W: build_chain_assignments
 
     W->>B: PUBLISH .../result (QoS 1)
-    W->>B: PUBLISH .../status "completed" | "error" (QoS 0)
+    W->>B: PUBLISH .../status "completed" or "error" (QoS 0)
     W->>B: DISCONNECT
     Note over W: Worker exits (return 0 or 1)
 ```
