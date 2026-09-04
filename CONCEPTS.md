@@ -48,7 +48,7 @@ Normalization happens in two places: at the start of `diffuse!` (to handle input
 The force law is the standard Newtonian inverse-square form, generalized to 128 dimensions and weighted per-dimension:
 
 $$
-F_i = \sum_{j \neq i} \min\!\left(\frac{G}{r_{ij}^2 + \epsilon^2},\ F_{\max}\right) \cdot \mathbf{w} \odot \frac{\mathbf{r}_{ji}}{r_{ij}}
+F_i = \sum_{j \neq i} \min\left(\frac{G}{r_{ij}^2 + \epsilon^2},\ F_{\max}\right) \cdot \mathbf{w} \odot \frac{\mathbf{r}_{ji}}{r_{ij}}
 $$
 
 where $r_{ij}$ is the Euclidean distance between anchors $i$ and $j$, $\epsilon$ is the softening length, $\mathbf{w}$ is the per-dimension weight vector, and $\odot$ is component-wise multiplication.
